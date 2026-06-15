@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic[email]
+python-multipart
+passlib[bcrypt]
+python-jose[cryptography]
+pytest
+httpx

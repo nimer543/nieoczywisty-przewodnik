@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nieoczywisty Przewodnik i Wydarzenia - Tworzenie Usług REST</title>
+    
+    <!-- Leaflet CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <!-- Custom styling -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <h1>🗺️ Nieoczywisty Przewodnik & Wydarzenia</h1>
+        <div id="auth-info">
+            <!-- Dynamically updated by app.js -->
+            <span>Brak zalogowanego użytkownika</span>
+            <button onclick="showTab('auth-tab')">Zaloguj się</button>
+        </div>
+    </header>
+
+    <main>
+        <!-- Left Side: Map and Listing Filters -->
+        <div class="left-column">
+            <div class="card">
+                <h2>Filtruj miejsca (nastrój / kategoria)</h2>
+                <div class="filter-bar" id="category-filters">
+                    <button class="filter-btn active" onclick="filterCategory(null)">Wszystkie</button>
+                    <button class="filter-btn" onclick="filterCategory('Spokój')">😌 Spokój</button>
+                    <button class="filter-btn" onclick="filterCategory('Lokalna kuchnia')">🍲 Lokalna kuchnia</button>
+                    <button class="filter-btn" onclick="filterCategory('Przygoda')">🧗 Przygoda</button>
+                    <button class="filter-btn" onclick="filterCategory('Historia i Zabytki')">🏰 Historia i Zabytki</button>
+                </div>
+                
+                <div id="map-container">
+                    <div id="map"></div>
+                </div>
+                <p style="font-size: 12px; color: #7f8c8d; margin-top: 8px; font-style: italic;">
+                    * Wskazówka: Kliknij w dowolne miejsce na mapie, aby wybrać lokalizację dla nowego wydarzenia.
+                </p>
+            </div>
+            
+            <div class="card" id="public-list-card">
+                <h2>Aktywne Miejsca i Wydarzenia</h2>
+                <div id="public-auctions-list" style="max-height: 200px; overflow-y: auto;">
+                    <!-- Filled by JavaScript -->
+                    <p>Ładowanie aktywnych miejsc...</p>
+                </div>
+            </div>
+
+            <div class="card" id="my-submissions-card" style="display:none; margin-top: 15px;">
+                <h2>Moje Zgłoszenia (Oczekiwanie)</h2>
+                <div id="my-submissions-list" style="max-height: 150px; overflow-y: auto;">
+                    <p>Brak zgłoszeń.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side: Details, Forms, Management -->
+        <div class="right-column">
+            <!-- Tabs for switching forms/views -->
+            <div class="tabs">
+                <button class="tab-btn active" id="details-tab-btn" onclick="showTab('details-tab')">🔍 Szczegóły</button>
+                <button class="tab-btn" id="add-tab-btn" onclick="showTab('add-tab')" style="display:none;">➕ Dodaj Miejsce</button>
+                <button class="tab-btn" id="admin-tab-btn" onclick="showTab('admin-tab')" style="display:none;">🔑 Admin</button>
+                <button class="tab-btn" id="auth-tab-btn" onclick="showTab('auth-tab')">👤 Logowanie</button>
+            </div>
+
+            <!-- TAB 1: Details of selected Gem/Auction -->
+            <div id="details-tab" class="tab-content">
+                <div class="card" id="detail-card">
+                    <h2>Szczegóły Wybranego Miejsca</h2>
+                    <div id="detail-placeholder">
+                        <p>Wybierz pinezkę na mapie lub pozycję z listy aktywnych miejsc, aby zobaczyć szczegóły, zarezerwować bilet oraz zgłosić poziom obłożenia.</p>
+                    </div>
+                    <div id="detail-content" style="display: none;">
+                        <!-- Filled by JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: Add New Gem / Experience Auction -->
+            <div id="add-tab" class="tab-content" style="display: none;">
+                <div class="card">
+                    <h2>Dodaj Nowe Miejsce / Wydarzenie</h2>
+                    <div id="add-alert-container"></div>
+                    <form id="add-auction-form" onsubmit="submitNewAuction(event)" novalidate>
+                        <div class="form-group">
+                            <label for="add-title">Nazwa doświadczenia/miejsca</label>
+                            <input type="text" id="add-title" required placeholder="np. Prywatny rejs po ukrytym kanale">
+                        </div>
+                        <div class="form-group">
+                            <label for="add-description">Opis i dowód autentyczności (Hidden Gem)</label>
+                            <textarea id="add-description" rows="3" required placeholder="Opisz to miejsce, dlaczego jest wyjątkowe i jak do niego trafić..."></textarea>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="add-category">Kategoria (Nastrój)</label>
+                                <select id="add-category" required>
+                                    <option value="Spokój">😌 Spokój</option>
+                                    <option value="Lokalna kuchnia">🍲 Lokalna kuchnia</option>
+                                    <option value="Przygoda">🧗 Przygoda</option>
+                                    <option value="Historia i Zabytki">🏰 Historia i Zabytki</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="add-price">Cena wstępu / bilet (PLN)</label>
+                                <input type="number" id="add-price" min="0" step="0.01" required value="10.00">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="add-address">Wyszukaj po adresie (opcjonalnie)</label>
+                            <div style="display: flex; gap: 8px;">
+                                <input type="text" id="add-address" placeholder="np. Krakowskie Przedmieście 1, Warszawa">
+                                <button type="button" class="btn-secondary" onclick="geocodeAddress()" style="width: auto; white-space: nowrap;">Wyszukaj</button>
+                            </div>
+                        </div>
+                        <div class="form-row" style="display: none;">
+                            <div class="form-group">
+                                <label for="add-latitude">Szerokość geogr. (Lat)</label>
+                                <input type="number" id="add-latitude" step="0.000001" min="-90" max="90" placeholder="52.2297">
+                            </div>
+                            <div class="form-group">
+                                <label for="add-longitude">Długość geogr. (Lng)</label>
+                                <input type="number" id="add-longitude" step="0.000001" min="-180" max="180" placeholder="21.0122">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label style="display: inline-flex; align-items: center; font-weight: normal; cursor: pointer; font-size: 13px;">
+                                <input type="checkbox" id="add-no-limit" onchange="toggleDateInputs()" style="width: auto; margin-right: 8px;">
+                                Dostępne stałe (brak daty rozpoczęcia i zakończenia wydarzenia)
+                            </label>
+                        </div>
+                        <div class="form-row" id="date-inputs-row">
+                            <div class="form-group">
+                                <label for="add-start-date">Data rozpoczęcia</label>
+                                <input type="datetime-local" id="add-start-date" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="add-end-date">Data zakończenia</label>
+                                <input type="datetime-local" id="add-end-date" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Zdjęcie unikalnego miejsca (JPG/PNG, Max 2MB)</label>
+                            <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
+                                <label class="custom-file-upload">
+                                    <input type="file" id="add-file" accept="image/png, image/jpeg" style="display: none;" onchange="updateSelectedFileName()">
+                                    Wybierz plik
+                                </label>
+                                <span id="file-name-display">Brak wybranego pliku</span>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-primary">Dodaj i wyślij do moderacji</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- TAB 3: Admin Moderation Panel -->
+            <div id="admin-tab" class="tab-content" style="display: none;">
+                <div class="card">
+                    <h2>Panel Administracyjny Moderacji</h2>
+                    <div id="admin-alert-container"></div>
+                    <div style="margin-bottom: 15px; display: flex; gap: 10px;">
+                        <button class="btn-secondary" onclick="loadAdminAuctions()">Odśwież zgłoszenia</button>
+                        <button class="btn-secondary" style="background-color: #9b59b6;" onclick="triggerAgingVerification()">Zweryfikuj starość danych (Symulacja)</button>
+                    </div>
+                    
+                    <h3>Kolejka zgłoszeń do moderacji</h3>
+                    <div id="admin-moderation-list">
+                        <p>Brak oczekujących zgłoszeń.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: Authentication (Login / Register) -->
+            <div id="auth-tab" class="tab-content" style="display: none;">
+                <!-- Login Card -->
+                <div class="card" id="login-card">
+                    <h2>Logowanie</h2>
+                    <div id="login-alert-container"></div>
+                    <form id="login-form" onsubmit="submitLogin(event)" novalidate>
+                        <div class="form-group">
+                            <label for="login-username">Nazwa użytkownika</label>
+                            <input type="text" id="login-username" required placeholder="np. artem">
+                        </div>
+                        <div class="form-group">
+                            <label for="login-password">Hasło</label>
+                            <input type="password" id="login-password" required placeholder="np. artem123">
+                        </div>
+                        <button type="submit" class="btn-primary" style="background-color: #34495e;">Zaloguj się</button>
+                    </form>
+                    
+                    <p style="margin-top: 15px; font-size: 13px; text-align: center;">
+                        Nie masz konta? <a href="#" onclick="toggleAuthMode(false)">Zarejestruj się</a>
+                    </p>
+                    
+
+                </div>
+
+                <!-- Register Card (Hidden initially) -->
+                <div class="card" id="register-card" style="display: none;">
+                    <h2>Rejestracja nowego użytkownika</h2>
+                    <div id="register-alert-container"></div>
+                    <form id="register-form" onsubmit="submitRegister(event)" novalidate>
+                        <div class="form-group">
+                            <label for="reg-username">Nazwa użytkownika</label>
+                            <input type="text" id="reg-username" required placeholder="Wpisz nazwę">
+                        </div>
+                        <div class="form-group">
+                            <label for="reg-email">Adres E-mail</label>
+                            <input type="email" id="reg-email" required placeholder="Wpisz e-mail">
+                        </div>
+                        <div class="form-group">
+                            <label for="reg-password">Hasło</label>
+                            <input type="password" id="reg-password" required placeholder="Min. 5 znaków">
+                        </div>
+                        <button type="submit" class="btn-primary" style="background-color: #27ae60;">Stwórz konto</button>
+                    </form>
+                    <p style="margin-top: 15px; font-size: 13px; text-align: center;">
+                        Masz już konto? <a href="#" onclick="toggleAuthMode(true)">Zaloguj się</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Leaflet JS for Map -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Custom logic -->
+    <script src="app.js"></script>
+</body>
+</html>
